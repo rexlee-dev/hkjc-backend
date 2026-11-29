@@ -5,6 +5,7 @@ import * as cheerio from 'cheerio';
 
 // 引入根目錄的 meetings.json (Cloudflare Worker 支援 JSON module 導入)
 import meetingsConfig from './meetings.json';
+import platformPicksConfig from './platform-picks.json';
 
 const app = new Hono();
 
@@ -678,4 +679,34 @@ app.get('/api/meeting-results', async (c) => {
         return jsonResponse(c, { status: 'error', message: '無法連接馬會伺服器或解析失敗', errorDetails: err.message }, 500);
     }
 });
+
+
+// 7. 平台心水 API (讀取 platform-picks.json 供所有用戶同步)
+app.get('/api/platform-picks', (c) => {
+    const dateStr = (c.req.query('date') || '').trim();
+    const venueCode = (c.req.query('venue') || '').trim().toUpperCase();
+
+    try {
+        const rawData = platformPicksConfig || {};
+        const meetingsMap = rawData.meetings || {};
+        const meetingKey = (dateStr && venueCode) ? `${dateStr}_${venueCode}` : null;
+
+        return jsonResponse(c, {
+            status: 'success',
+            updatedAt: rawData.updatedAt || null,
+            title: rawData.title || '平台心水',
+            meetingKey: meetingKey,
+            meetingPicks: meetingKey ? (meetingsMap[meetingKey] || { races: {} }) : null,
+            meetings: meetingsMap
+        });
+    } catch (err) {
+        console.error('Error reading platform picks:', err.message);
+        return jsonResponse(c, {
+            status: 'error',
+            message: '無法讀取平台心水設定',
+            errorDetails: err.message
+        }, 500);
+    }
+});
+
 export default app;
