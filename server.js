@@ -28,8 +28,140 @@ const hkjcHeaders = {
     'Referer': 'https://racing.hkjc.com/'
 };
 
+const HKJC_GRAPHQL_POST_URL = 'https://info.cld.hkjc.com/graphql/base/';
+
+const WT_WEATHER_MEETING_QUERY = `query wt_WeatherMeeting( $localSim: LocalSim, $status: [MeetingStatus!])  {
+  commonMeetings(localSim: $localSim, status: $status) {
+    date
+    venueCode
+    meetingTrack_en
+    meetingTrack_ch
+    status
+    totalNumberOfRace
+    currentNumberOfRace
+     meetingType
+     penetrometerReadings {
+      reading
+      readingTime
+      sequenceNumber
+    }
+    hammerReadings {
+      sequenceNumber
+      readingTime
+      reading
+    }
+    course {
+      code
+      chinese
+      english
+      mandarin
+    }
+    races {
+      go_en
+      go_ch
+      status
+      no
+      raceTrack {
+        code
+      }
+    }
+  }
+}`;
+
+const WT_WEATHER_MEETING_VARIABLES = {
+    localSim: "LOCAL",
+    status: [
+        "DECLARED",
+        "DEFINED",
+        "STARTED",
+        "CLOSED",
+        "ABANDON_PARTIAL",
+        "ABANDON"
+    ]
+};
+
+const WEATHER_STATION_QUERY = `query Weather {
+  weather {
+    racecourse
+    sectional {
+      location
+      date
+      time
+      avgCorrectedWindDirection
+      avgCorrectedWindSpeed
+      correctedGustDirection
+      correctedGustSpeed
+      gpsPosition
+      supplyVoltage
+      status
+      isValid
+    }
+    weatherStation {
+      location
+      date
+      time
+      avgCorrectedWindDirection
+      avgCorrectedWindSpeed
+      correctedGustDirection
+      correctedGustSpeed
+      gpsPosition
+      supplyVoltage
+      relativeHumidity
+      temperature
+      solarRadiation
+      sunshineHour
+      pressure
+      correctedGustSpeedDailyMax
+      relativeHumidityDailyMax
+      relativeHumidityDailyMin
+      temperatureDailyMax
+      temperatureDailyMin
+      rainFallPrecipitation1Min
+      rainFallPrecipitation10Min
+      rainPrecipitationDailyTotal
+      soilVolumeticWaterContent
+      soilMoistureLoss1Min
+      soilMoistureLossDailyTotal
+      soilMoistureLoss24H
+      status
+      isValid
+    }
+  }
+}`;
+
 // 記憶體快取
 const oddsCache = {};
+
+async function postHkjcGraphQL(query, variables = null, operationName = null) {
+    const payload = { query, variables };
+    if (operationName) payload.operationName = operationName;
+
+    for (let attempt = 1; attempt <= 2; attempt++) {
+        try {
+            const response = await axios.post(HKJC_GRAPHQL_POST_URL, payload, {
+                headers: {
+                    ...hkjcHeaders,
+                    'Content-Type': 'application/json'
+                },
+                timeout: 8000
+            });
+            const body = response.data;
+            if (body?.errors && body.errors.length > 0) {
+                throw new Error(body.errors.map(e => e.message).join('; '));
+            }
+            return body?.data || {};
+        } catch (err) {
+            if (attempt === 2) throw err;
+            await new Promise(r => setTimeout(r, 400));
+        }
+    }
+    return {};
+}
+
+function getLatestReading(readings) {
+    if (!Array.isArray(readings) || readings.length === 0) return null;
+    return [...readings].sort((a, b) => (b.sequenceNumber || 0) - (a.sequenceNumber || 0))[0];
+}
 
 // 0. 伺服器健康檢查
 app.get('/', (c) => {
@@ -135,7 +267,7 @@ app.get('/api/odds', async (c) => {
         }
     }
 });
-                
+
 // 3. 專用實時賠率 API (使用已驗證 100% 成功的 Query)
 app.get('/api/pool-odds', async (c) => {
     const dateStr = c.req.query('date');
@@ -348,6 +480,141 @@ app.get('/api/scrape-race', async (c) => {
             url: targetUrl 
         }, 502);
     }
+});
+
+// 6. 整合賽日場地讀數 (wt_WeatherMeeting) + 即時氣象/風速 (Weather)
+app.get('/api/weather-meeting', async (c) => {
+    const requestedVenue = (c.req.query('venue') || '').trim().toUpperCase();
+    const requestedDate = (c.req.query('date') || '').trim();
+
+    const cacheKey = `weather_meeting_${requestedVenue || 'ALL'}_${requestedDate || 'LATEST'}`;
+    const now = Date.now();
+    const ttl = 15000; // 15 秒快取，減輕 GraphQL 請求壓力
+
+    if (oddsCache[cacheKey] && (now - oddsCache[cacheKey].timestamp < ttl)) {
+        return jsonResponse(c, oddsCache[cacheKey].data);
+    }
+
+    const errors = [];
+    const [meetingRes, weatherRes] = await Promise.allSettled([
+        postHkjcGraphQL(WT_WEATHER_MEETING_QUERY, WT_WEATHER_MEETING_VARIABLES, 'wt_WeatherMeeting'),
+        postHkjcGraphQL(WEATHER_STATION_QUERY, null, 'Weather')
+    ]);
+
+    const meetingData = meetingRes.status === 'fulfilled' ? meetingRes.value : null;
+    if (meetingRes.status === 'rejected') {
+        console.warn(`[wt_WeatherMeeting Failed]: ${meetingRes.reason?.message}`);
+        errors.push({ source: 'wt_WeatherMeeting', message: meetingRes.reason?.message || 'Fetch failed' });
+    }
+
+    const weatherData = weatherRes.status === 'fulfilled' ? weatherRes.value : null;
+    if (weatherRes.status === 'rejected') {
+        console.warn(`[Weather Failed]: ${weatherRes.reason?.message}`);
+        errors.push({ source: 'Weather', message: weatherRes.reason?.message || 'Fetch failed' });
+    }
+
+    if (!meetingData && !weatherData && oddsCache[cacheKey]) {
+        return jsonResponse(c, oddsCache[cacheKey].data);
+    }
+
+    const meetings = Array.isArray(meetingData?.commonMeetings) ? meetingData.commonMeetings : [];
+    const allWeather = Array.isArray(weatherData?.weather) ? weatherData.weather : [];
+
+    let matchedMeeting = null;
+    if (requestedDate && requestedVenue) {
+        matchedMeeting = meetings.find(m => m.date === requestedDate && m.venueCode === requestedVenue) || null;
+    }
+    if (!matchedMeeting && requestedVenue) {
+        matchedMeeting = meetings.find(m => m.venueCode === requestedVenue) || null;
+    }
+    if (!matchedMeeting && requestedDate) {
+        matchedMeeting = meetings.find(m => m.date === requestedDate) || null;
+    }
+    if (!matchedMeeting && meetings.length > 0) {
+        matchedMeeting = meetings[0];
+    }
+
+    const effectiveVenue = requestedVenue || matchedMeeting?.venueCode || 'ST';
+    const matchedWeather = allWeather.find(w => w.racecourse === effectiveVenue) || null;
+
+    const latestPenetrometer = getLatestReading(matchedMeeting?.penetrometerReadings);
+    const latestHammer = getLatestReading(matchedMeeting?.hammerReadings);
+
+    const races = Array.isArray(matchedMeeting?.races)
+        ? matchedMeeting.races.map(r => ({
+            raceNo: r.no,
+            status: r.status,
+            goingCh: r.go_ch,
+            goingEn: r.go_en,
+            trackCode: r.raceTrack?.code || null
+        }))
+        : [];
+
+    const validSectionals = Array.isArray(matchedWeather?.sectional)
+        ? matchedWeather.sectional.filter(s => s && s.isValid !== false)
+        : [];
+
+    const payload = {
+        status: 'success',
+        updatedAt: new Date().toISOString(),
+        venue: effectiveVenue,
+        date: matchedMeeting?.date || requestedDate || null,
+        meeting: matchedMeeting
+            ? {
+                date: matchedMeeting.date,
+                venueCode: matchedMeeting.venueCode,
+                meetingType: matchedMeeting.meetingType,
+                status: matchedMeeting.status,
+                trackCh: matchedMeeting.meetingTrack_ch,
+                trackEn: matchedMeeting.meetingTrack_en,
+                totalRaces: matchedMeeting.totalNumberOfRace,
+                currentRace: matchedMeeting.currentNumberOfRace,
+                course: matchedMeeting.course
+                    ? {
+                        code: matchedMeeting.course.code,
+                        chinese: matchedMeeting.course.chinese,
+                        english: matchedMeeting.course.english
+                    }
+                    : null,
+                penetrometer: {
+                    latest: latestPenetrometer,
+                    history: matchedMeeting.penetrometerReadings || []
+                },
+                hammer: {
+                    latest: latestHammer,
+                    history: matchedMeeting.hammerReadings || []
+                },
+                races
+            }
+            : null,
+        weather: matchedWeather
+            ? {
+                racecourse: matchedWeather.racecourse,
+                station: matchedWeather.weatherStation || null,
+                sectional: validSectionals
+            }
+            : null,
+        allMeetings: meetings.map(m => ({
+            date: m.date,
+            venueCode: m.venueCode,
+            status: m.status,
+            trackCh: m.meetingTrack_ch
+        })),
+        availableVenues: allWeather.map(w => w.racecourse)
+    };
+
+    if (errors.length > 0) {
+        payload.errors = errors;
+    }
+
+    if (meetingData || weatherData) {
+        oddsCache[cacheKey] = {
+            timestamp: now,
+            data: payload
+        };
+    }
+
+    return jsonResponse(c, payload);
 });
 
 // 💡 參考 /api/odds 的成功架構，只輸出全日各場次的頭4名賽果
