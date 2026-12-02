@@ -1,107 +1,89 @@
 {
-  "updatedAt": "2026-11-29",
+  "updatedAt": "2026-12-02",
   "title": "平台賽前預測",
   "meetings": {
-    "2026-11-29_ST": {
+    "2026-12-02_HV": {
       "races": {
         "1": {
-          "rank1": "2",
-          "rank2": "12",
+          "rank1": "9",
+          "rank2": "10",
           "rank3": "3",
-          "rank4": "14",
-          "untrust1": "13",
-          "untrust2": "",
-          "remark": "2號近期同班同程勝出，惟加磅及外檔需留意；12號走勢穩定，適合位置考慮"
-        },
-        "2": {
-          "rank1": "3",
-          "rank2": "2",
-          "rank3": "5",
-          "rank4": "9",
-          "untrust1": "11",
-          "untrust2": "4",
-          "remark": "3號曾擊敗2號，今仗排1檔；2號亦有競爭力，兩馬為主要爭勝組合"
-        },
-        "3": {
-          "rank1": "4",
-          "rank2": "6",
-          "rank3": "1",
-          "rank4": "11",
+          "rank4": "8",
           "untrust1": "2",
           "untrust2": "",
-          "remark": "4號近期勝出及內檔有利；6號仍有進步空間，但出賽經驗較少"
+          "remark": "9號 Mapogo 往績穩定，配潘頓；10號 Lean Master 上仗跑第二；3號 Happy United 曾勝出；8號 Always My Folks 近期有4、2名表現。"
+        },
+        "2": {
+          "rank1": "6",
+          "rank2": "9",
+          "rank3": "11",
+          "rank4": "12",
+          "untrust1": "1",
+          "untrust2": "",
+          "remark": "6號 Fortune Kingo 近期多次跑入前列，配潘頓；9號 Only U 連續接近勝利；11號 Kasa Papa 近兩仗取得第三及第二；12號 Windicator Family 近期表現穩定。"
+        },
+        "3": {
+          "rank1": "1",
+          "rank2": "5",
+          "rank3": "8",
+          "rank4": "3",
+          "untrust1": "2",
+          "untrust2": "",
+          "remark": "1號 Lucky McQueen 近期多次跑入前列；5號 Dan Attack 表現穩定，內檔有利；8號 Mr Invincible 配潘頓；3號 Island Buddy 上仗跑第三。"
         },
         "4": {
-          "rank1": "5",
-          "rank2": "4",
-          "rank3": "11",
-          "rank4": "10",
-          "untrust1": "1",
-          "untrust2": "6",
-          "remark": "5號近期勝出但排12檔；4號具反彈條件，11號近期表現較穩定"
+          "rank1": "3",
+          "rank2": "8",
+          "rank3": "7",
+          "rank4": "12",
+          "untrust1": "5",
+          "untrust2": "",
+          "remark": "3號 Lucky Balerion 上仗勝出；8號 Star Brose 近期曾勝出及多次接近；7號 Romantic Laos 表現穩定，負磅較輕；12號 Polar Patch 近期連續三仗跑入前三。"
         },
         "5": {
-          "rank1": "8",
-          "rank2": "4",
-          "rank3": "1",
+          "rank1": "3",
+          "rank2": "1",
+          "rank3": "12",
           "rank4": "6",
           "untrust1": "2",
           "untrust2": "",
-          "remark": "8號負磅及檔位理想，近期穩定；1號評分最高但負磅較重，需克服外檔"
+          "remark": "3號 Gallant Design 近期多次跑入前三；1號 Argento Ocean 近期表現接近；12號 Podium 上仗跑第三，負磅較輕；6號 Flow Rider 出賽次數少，配潘頓，有進步空間。"
         },
         "6": {
-          "rank1": "14",
-          "rank2": "12",
-          "rank3": "6",
-          "rank4": "4",
+          "rank1": "12",
+          "rank2": "10",
+          "rank3": "7",
+          "rank4": "1",
           "untrust1": "2",
-          "untrust2": "5",
-          "remark": "14號負磅輕且近期勝出；12號及6號具途程競爭力，但整場不確定性較高"
+          "untrust2": "",
+          "remark": "12號 Verbier 近兩仗取得第二及第一，負磅較輕；10號 Private Wealth 上仗跑第二；7號 Joker Orbit 上仗跑第二，配潘頓；1號 Holmes A Court 曾勝出，有反彈機會。"
         },
         "7": {
-          "rank1": "5",
-          "rank2": "4",
-          "rank3": "2",
-          "rank4": "1",
-          "untrust1": "3",
-          "untrust2": "7",
-          "remark": "5號近期三連勝，內檔及負磅理想；4號及2號同樣具爭勝能力，防評分上升及外檔"
+          "rank1": "3",
+          "rank2": "5",
+          "rank3": "1",
+          "rank4": "12",
+          "untrust1": "8",
+          "untrust2": "",
+          "remark": "3號 Lucky Candy 上仗勝出，近期多次跑入前三；5號 Mask Warrior 兩戰均取得第三；1號 Eternal Fortune 上仗勝出；12號 Parents' Love 曾勝出，負磅較輕。"
         },
         "8": {
-          "rank1": "11",
-          "rank2": "6",
-          "rank3": "12",
-          "rank4": "4",
-          "untrust1": "3",
-          "untrust2": "9",
-          "remark": "11號近期勝出，負磅及檔位有利；6號能力佳但健康紀錄及外檔需留意"
+          "rank1": "12",
+          "rank2": "2",
+          "rank3": "3",
+          "rank4": "11",
+          "untrust1": "6",
+          "untrust2": "",
+          "remark": "12號 New Power 近六仗取得兩勝；2號 Motor 曾勝出及取得第二；3號 Perfect General 曾勝出，上仗跑第三；11號 Wukong Jewellery 近期多次跑入前三。"
         },
         "9": {
-          "rank1": "9",
-          "rank2": "6",
-          "rank3": "14",
-          "rank4": "8",
-          "untrust1": "10",
-          "untrust2": "",
-          "remark": "9號近期有勝出及入位紀錄；6號內檔有利，整場不確定性較高，宜保守"
-        },
-        "10": {
-          "rank1": "6",
-          "rank2": "13",
-          "rank3": "4",
-          "rank4": "1",
-          "untrust1": "2",
-          "untrust2": "3",
-          "remark": "6號近期穩定且有同班同程第二；13號近期勝出但表現起伏，4號有近期同程三甲紀錄"
-        },
-        "11": {
           "rank1": "1",
           "rank2": "4",
-          "rank3": "12",
-          "rank4": "8",
-          "untrust1": "6",
-          "untrust2": "7",
-          "remark": "1號及4號上次直接交手，今仗1號排內檔；12號兩戰一勝一亞，具進步潛力"
+          "rank3": "2",
+          "rank4": "9",
+          "untrust1": "5",
+          "untrust2": "",
+          "remark": "1號 Fivefortwo 近期多次跑入前三，表現穩定；4號 Prestige Good 近期連續跑入前三，配潘頓；2號 China Win 曾勝出及多次跑入前三；9號 Flying Fortune 近期表現接近，負磅較輕。"
         }
       }
     }
