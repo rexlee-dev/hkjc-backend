@@ -1,18 +1,14 @@
 import { Hono } from 'hono';
 import { cors } from 'hono/cors';
-import axios from 'axios';
 import * as cheerio from 'cheerio';
 
-// 引入根目錄的 meetings.json (Cloudflare Worker 支援 JSON module 導入)
 import meetingsConfig from './meetings.json';
 import platformPicksConfig from './platform-picks.json';
 
 const app = new Hono();
 
-// 啟用 CORS
 app.use('*', cors());
 
-// 💡 顯式指定 UTF-8 編碼，徹底解決手機 Safari 直接打開網址時的中文亂碼問題
 const jsonResponse = (c, data, status = 200) => {
     return c.newResponse(JSON.stringify(data), status, {
         'Content-Type': 'application/json; charset=utf-8',
@@ -20,7 +16,6 @@ const jsonResponse = (c, data, status = 200) => {
     });
 };
 
-// 模擬馬會瀏覽器請求標頭
 const hkjcHeaders = {
     'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/129.0.0.0 Safari/537.36',
     'Accept': 'application/json, text/plain, */*',
@@ -30,6 +25,8 @@ const hkjcHeaders = {
 };
 
 const HKJC_GRAPHQL_POST_URL = 'https://info.cld.hkjc.com/graphql/base/';
+const RACING_QUERY = `query racing($date:String$venueCode:String){raceMeetings(date:$date venueCode:$venueCode){status currentNumberOfRace totalInvestment races{no status runners{id no standbyNo status name_ch name_en horse{id code}color barrierDrawNumber handicapWeight currentWeight currentRating internationalRating gearInfo racingColorFileName allowance trainerPreference last6run saddleClothNo trumpCard priority finalPosition deadHeat winOdds jockey{code name_en name_ch}trainer{code name_en name_ch}}}}}`;
+const POOL_ODDS_QUERY = `query sp4e_racing_pmPool($date:String$venueCode:String$oddsTypes:[OddsType]$raceNo:Int){raceMeetings(date:$date venueCode:$venueCode){pmPools(oddsTypes:$oddsTypes raceNo:$raceNo){id status sellStatus oddsType lastUpdateTime oddsLastUpdateTime guarantee minTicketCost name_en name_ch leg{number races}cWinSelections{composite name_ch name_en starters}oddsNodes{combString oddsValue hotFavourite oddsDropValue bankerOdds{combString oddsValue}}}}}`;
 
 const WT_WEATHER_MEETING_QUERY = `query wt_WeatherMeeting( $localSim: LocalSim, $status: [MeetingStatus!])  {
   commonMeetings(localSim: $localSim, status: $status) {
@@ -40,8 +37,8 @@ const WT_WEATHER_MEETING_QUERY = `query wt_WeatherMeeting( $localSim: LocalSim, 
     status
     totalNumberOfRace
     currentNumberOfRace
-     meetingType
-     penetrometerReadings {
+    meetingType
+    penetrometerReadings {
       reading
       readingTime
       sequenceNumber
@@ -130,10 +127,36 @@ const WEATHER_STATION_QUERY = `query Weather {
   }
 }`;
 
-// 記憶體快取
 const oddsCache = {};
 
-// 從 runner.id（例如 "20261206ST01J532"）解析實際賽事日期、場地、場次及馬匹代碼
+async function fetchJsonWithTimeout(url, options = {}, timeoutMs = 8000) {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), timeoutMs);
+    try {
+        const res = await fetch(url, { ...options, signal: controller.signal });
+        if (!res.ok) {
+            throw new Error(`HTTP ${res.status}`);
+        }
+        return await res.json();
+    } finally {
+        clearTimeout(timer);
+    }
+}
+
+async function fetchTextWithTimeout(url, options = {}, timeoutMs = 8000) {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), timeoutMs);
+    try {
+        const res = await fetch(url, { ...options, signal: controller.signal });
+        if (!res.ok) {
+            throw new Error(`HTTP ${res.status}`);
+        }
+        return await res.text();
+    } finally {
+        clearTimeout(timer);
+    }
+}
+
 function parseRunnerMeetingId(runnerId) {
     const raw = String(runnerId || '').trim();
     const m = raw.match(/^(\d{4})(\d{2})(\d{2})([A-Z]{2})(\d{2})([A-Z0-9]+)$/i);
@@ -146,7 +169,6 @@ function parseRunnerMeetingId(runnerId) {
     };
 }
 
-// 從 raceMeetings / races 推導出真實賽事日期與場地
 function extractActualMeetingFromRaces(racesList, requestedDate, requestedVenue) {
     if (!Array.isArray(racesList)) return { date: null, venue: null };
 
@@ -165,20 +187,36 @@ function extractActualMeetingFromRaces(racesList, requestedDate, requestedVenue)
     };
 }
 
+function buildRacingGraphqlUrl(dateStr, venueCode) {
+    const vars = JSON.stringify({ date: dateStr, venueCode });
+    return `https://info.cld.hkjc.com/graphql/base-get/?query=${encodeURIComponent(RACING_QUERY)}&operationName=racing&variables=${encodeURIComponent(vars)}`;
+}
+
+function buildPoolOddsGraphqlUrl(dateStr, venueCode, raceNo) {
+    const vars = JSON.stringify({
+        date: dateStr,
+        venueCode,
+        raceNo,
+        oddsTypes: ["WIN", "PLA"]
+    });
+    return `https://info.cld.hkjc.com/graphql/base-get/?query=${encodeURIComponent(POOL_ODDS_QUERY)}&operationName=sp4e_racing_pmPool&variables=${encodeURIComponent(vars)}`;
+}
+
 async function postHkjcGraphQL(query, variables = null, operationName = null) {
     const payload = { query, variables };
     if (operationName) payload.operationName = operationName;
 
     for (let attempt = 1; attempt <= 2; attempt++) {
         try {
-            const response = await axios.post(HKJC_GRAPHQL_POST_URL, payload, {
+            const body = await fetchJsonWithTimeout(HKJC_GRAPHQL_POST_URL, {
+                method: 'POST',
                 headers: {
                     ...hkjcHeaders,
                     'Content-Type': 'application/json'
                 },
-                timeout: 8000
-            });
-            const body = response.data;
+                body: JSON.stringify(payload)
+            }, 8000);
+
             if (body?.errors && body.errors.length > 0) {
                 throw new Error(body.errors.map(e => e.message).join('; '));
             }
@@ -196,7 +234,6 @@ function getLatestReading(readings) {
     return [...readings].sort((a, b) => (b.sequenceNumber || 0) - (a.sequenceNumber || 0))[0];
 }
 
-// 0. 伺服器健康檢查
 app.get('/', (c) => {
     return jsonResponse(c, {
         status: 'online',
@@ -205,13 +242,12 @@ app.get('/', (c) => {
     });
 });
 
-// 1. 賽事選單 API (動態讀取 meetings.json)
 app.get('/api/meetings', (c) => {
     try {
-        const meetings = meetingsConfig.meetings || [];
+        const meetings = meetingsConfig?.meetings || [];
         return jsonResponse(c, {
             status: 'success',
-            meetings: meetings
+            meetings
         });
     } catch (err) {
         console.error('Error reading meetings data:', err.message);
@@ -222,19 +258,14 @@ app.get('/api/meetings', (c) => {
     }
 });
 
-// 2. 核心排位數據 API (透過 runner.id 校對實際賽日與場地，避免跨日錯配)
 app.get('/api/odds', async (c) => {
     const dateStr = (c.req.query('date') || '2026-11-04').trim();
     const venueCode = (c.req.query('venue') || 'HV').trim().toUpperCase();
-
-    const graphqlQuery = `query racing($date:String$venueCode:String){raceMeetings(date:$date venueCode:$venueCode){status currentNumberOfRace totalInvestment races{no status runners{id no standbyNo status name_ch name_en horse{id code}color barrierDrawNumber handicapWeight currentWeight currentRating internationalRating gearInfo racingColorFileName allowance trainerPreference last6run saddleClothNo trumpCard priority finalPosition deadHeat winOdds jockey{code name_en name_ch}trainer{code name_en name_ch}}}}}`;
-    const graphqlVariables = JSON.stringify({ date: dateStr, venueCode: venueCode });
-    const graphqlUrl = `https://info.cld.hkjc.com/graphql/base-get/?query=${encodeURIComponent(graphqlQuery)}&operationName=racing&variables=${encodeURIComponent(graphqlVariables)}`;
+    const graphqlUrl = buildRacingGraphqlUrl(dateStr, venueCode);
 
     for (let attempt = 1; attempt <= 2; attempt++) {
         try {
-            const response = await axios.get(graphqlUrl, { headers: hkjcHeaders, timeout: 8000 });
-            const rawData = response.data;
+            const rawData = await fetchJsonWithTimeout(graphqlUrl, { headers: hkjcHeaders }, 8000);
             const raceMeetings = rawData?.data?.raceMeetings || rawData?.raceMeetings || [];
 
             if (!raceMeetings || raceMeetings.length === 0) {
@@ -302,7 +333,7 @@ app.get('/api/odds', async (c) => {
                     raceNo: race.no,
                     status: race.status || "SCHEDULED",
                     totalRunners: runners.length,
-                    runners: runners
+                    runners
                 };
             });
 
@@ -329,7 +360,6 @@ app.get('/api/odds', async (c) => {
     }
 });
 
-// 3. 專用實時賠率 API (使用已驗證 100% 成功的 Query)
 app.get('/api/pool-odds', async (c) => {
     const dateStr = c.req.query('date');
     const venueCode = c.req.query('venue');
@@ -341,7 +371,6 @@ app.get('/api/pool-odds', async (c) => {
 
     const cacheKey = `${dateStr}_${venueCode}_${raceNo}`;
     const now = Date.now();
-
     const isLocalMeeting = (venueCode === 'ST' || venueCode === 'HV');
     const currentTTL = isLocalMeeting ? 6000 : 12000;
 
@@ -349,35 +378,20 @@ app.get('/api/pool-odds', async (c) => {
         return jsonResponse(c, oddsCache[cacheKey].data);
     }
 
-    const graphqlQuery = `query sp4e_racing_pmPool($date:String$venueCode:String$oddsTypes:[OddsType]$raceNo:Int){raceMeetings(date:$date venueCode:$venueCode){pmPools(oddsTypes:$oddsTypes raceNo:$raceNo){id status sellStatus oddsType lastUpdateTime oddsLastUpdateTime guarantee minTicketCost name_en name_ch leg{number races}cWinSelections{composite name_ch name_en starters}oddsNodes{combString oddsValue hotFavourite oddsDropValue bankerOdds{combString oddsValue}}}}}`;
-
-    const graphqlVariables = JSON.stringify({
-        date: dateStr,
-        venueCode: venueCode,
-        raceNo: raceNo,
-        oddsTypes: ["WIN", "PLA"]
-    });
-
-    const graphqlUrl = `https://info.cld.hkjc.com/graphql/base-get/?query=${encodeURIComponent(graphqlQuery)}&operationName=sp4e_racing_pmPool&variables=${encodeURIComponent(graphqlVariables)}`;
+    const graphqlUrl = buildPoolOddsGraphqlUrl(dateStr, venueCode, raceNo);
 
     for (let attempt = 1; attempt <= 2; attempt++) {
         try {
-            const response = await axios.get(graphqlUrl, { headers: hkjcHeaders, timeout: 8000 });
-
-            if (response.data && !response.data.errors) {
-                oddsCache[cacheKey] = {
-                    timestamp: now,
-                    data: response.data
-                };
-                return jsonResponse(c, response.data);
+            const payload = await fetchJsonWithTimeout(graphqlUrl, { headers: hkjcHeaders }, 8000);
+            if (payload && !payload.errors) {
+                oddsCache[cacheKey] = { timestamp: now, data: payload };
+                return jsonResponse(c, payload);
             }
         } catch (err) {
             console.warn(`[Pool-Odds Attempt ${attempt} Failed for ${venueCode} R${raceNo}]: ${err.message}`);
-
             if (oddsCache[cacheKey]) {
                 return jsonResponse(c, oddsCache[cacheKey].data);
             }
-
             if (attempt === 1) {
                 await new Promise(r => setTimeout(r, 600));
             } else {
@@ -391,7 +405,6 @@ app.get('/api/pool-odds', async (c) => {
     }
 });
 
-// 4. 多場次實時賠率 API (同步使用正確的 Query)
 app.get('/api/mutliPool-odds', async (c) => {
     const dateStr = c.req.query('date');
     const venueCode = c.req.query('venue');
@@ -423,26 +436,14 @@ app.get('/api/mutliPool-odds', async (c) => {
             return { raceNo, status: 'success', data: oddsCache[cacheKey].data };
         }
 
-        const graphqlQuery = `query sp4e_racing_pmPool($date:String$venueCode:String$oddsTypes:[OddsType]$raceNo:Int){raceMeetings(date:$date venueCode:$venueCode){pmPools(oddsTypes:$oddsTypes raceNo:$raceNo){id status sellStatus oddsType lastUpdateTime oddsLastUpdateTime guarantee minTicketCost name_en name_ch leg{number races}cWinSelections{composite name_ch name_en starters}oddsNodes{combString oddsValue hotFavourite oddsDropValue bankerOdds{combString oddsValue}}}}}`;
-
-        const graphqlVariables = JSON.stringify({
-            date: dateStr,
-            venueCode: venueCode,
-            raceNo: raceNo,
-            oddsTypes: ["WIN", "PLA"]
-        });
-
-        const graphqlUrl = `https://info.cld.hkjc.com/graphql/base-get/?query=${encodeURIComponent(graphqlQuery)}&operationName=sp4e_racing_pmPool&variables=${encodeURIComponent(graphqlVariables)}`;
+        const graphqlUrl = buildPoolOddsGraphqlUrl(dateStr, venueCode, raceNo);
 
         for (let attempt = 1; attempt <= 2; attempt++) {
             try {
-                const response = await axios.get(graphqlUrl, { headers: hkjcHeaders, timeout: 8000 });
-                if (response.data && !response.data.errors) {
-                    oddsCache[cacheKey] = {
-                        timestamp: now,
-                        data: response.data
-                    };
-                    return { raceNo, status: 'success', data: response.data };
+                const payload = await fetchJsonWithTimeout(graphqlUrl, { headers: hkjcHeaders }, 8000);
+                if (payload && !payload.errors) {
+                    oddsCache[cacheKey] = { timestamp: now, data: payload };
+                    return { raceNo, status: 'success', data: payload };
                 }
             } catch (err) {
                 if (attempt === 2) {
@@ -465,10 +466,9 @@ app.get('/api/mutliPool-odds', async (c) => {
     });
 });
 
-// 5. 爬取官方網頁本地賽事資訊 API (專注處理 ST / HV)
 app.get('/api/scrape-race', async (c) => {
-    const dateStr = c.req.query('date'); // 格式: YYYY-MM-DD
-    const venue = (c.req.query('venue')).toUpperCase();
+    const dateStr = c.req.query('date');
+    const venue = (c.req.query('venue') || '').toUpperCase();
     const raceNo = c.req.query('raceNo');
 
     if (venue !== 'ST' && venue !== 'HV') {
@@ -482,17 +482,14 @@ app.get('/api/scrape-race', async (c) => {
     const targetUrl = `https://racing.hkjc.com/zh-hk/local/information/racecard?racedate=${dateSlash}&Racecourse=${venue}&RaceNo=${raceNo}`;
 
     try {
-        const response = await axios.get(targetUrl, { 
+        const html = await fetchTextWithTimeout(targetUrl, {
             headers: {
                 ...hkjcHeaders,
                 'Accept': 'text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,*/*;q=0.8'
-            }, 
-            timeout: 8000 
-        });
+            }
+        }, 8000);
 
-        const html = response.data;
         const $ = cheerio.load(html);
-
         const containerText = $('div.f_fs13').text();
         const raceName = $('div.f_fs13 span.font_wb').text().trim();
         const timeMatch = containerText.match(/(\d{2}:\d{2})/);
@@ -504,7 +501,6 @@ app.get('/api/scrape-race', async (c) => {
 
         const trackMatch = containerText.match(/["“]([^"”]+)["”]\s*賽道/);
         let trackDesc = trackMatch ? `${trackMatch[1]}賽道` : '-';
-        
         if (surface) {
             trackDesc = trackMatch ? `${surface} (${trackMatch[1]}賽道)` : surface;
         }
@@ -515,8 +511,8 @@ app.get('/api/scrape-race', async (c) => {
 
         const raceInfo = {
             type: 'local',
-            venue: venue,
-            raceNo: raceNo,
+            venue,
+            raceNo,
             raceName: raceName || '-',
             postTime: timeMatch ? timeMatch[1] : '-',
             distance: distanceMatch ? distanceMatch[1] + '米' : '-',
@@ -529,21 +525,19 @@ app.get('/api/scrape-race', async (c) => {
 
         return jsonResponse(c, {
             status: 'success',
-            targetUrl: targetUrl,
+            targetUrl,
             data: raceInfo
         });
-
     } catch (err) {
         console.warn(`[Scrape Error]: ${err.message}`);
-        return jsonResponse(c, { 
-            status: 'error', 
+        return jsonResponse(c, {
+            status: 'error',
             message: `無法抓取網頁資料: ${err.message}`,
-            url: targetUrl 
+            url: targetUrl
         }, 502);
     }
 });
 
-// 6. 整合賽日場地讀數 (wt_WeatherMeeting) + 即時氣象/風速 (Weather)
 app.get('/api/weather-meeting', async (c) => {
     const requestedVenue = (c.req.query('venue') || '').trim().toUpperCase();
     const requestedDate = (c.req.query('date') || '').trim();
@@ -597,7 +591,6 @@ app.get('/api/weather-meeting', async (c) => {
 
     const effectiveVenue = requestedVenue || matchedMeeting?.venueCode || 'ST';
     const matchedWeather = allWeather.find(w => w.racecourse === effectiveVenue) || null;
-
     const latestPenetrometer = getLatestReading(matchedMeeting?.penetrometerReadings);
     const latestHammer = getLatestReading(matchedMeeting?.hammerReadings);
 
@@ -669,31 +662,24 @@ app.get('/api/weather-meeting', async (c) => {
     }
 
     if (meetingData || weatherData) {
-        oddsCache[cacheKey] = {
-            timestamp: now,
-            data: payload
-        };
+        oddsCache[cacheKey] = { timestamp: now, data: payload };
     }
 
     return jsonResponse(c, payload);
 });
 
-// 💡 參考 /api/odds 的成功架構，只輸出全日各場次的頭4名賽果（同步透過 runner.id 校對賽日與場地）
 app.get('/api/meeting-results', async (c) => {
     const dateStr = (c.req.query('date') || '').trim();
     const venueCode = (c.req.query('venue') || '').trim().toUpperCase();
-    
+
     if (!dateStr || !venueCode) {
         return jsonResponse(c, { status: 'error', message: '請提供 date 與 venue 參數 (例如: ?date=2026-11-08&venue=ST)' }, 400);
     }
 
-    const graphqlQuery = `query racing($date:String$venueCode:String){raceMeetings(date:$date venueCode:$venueCode){status currentNumberOfRace totalInvestment races{no status runners{id no standbyNo status name_ch name_en horse{id code}color barrierDrawNumber handicapWeight currentWeight currentRating internationalRating gearInfo racingColorFileName allowance trainerPreference last6run saddleClothNo trumpCard priority finalPosition deadHeat winOdds jockey{code name_en name_ch}trainer{code name_en name_ch}}}}}`;
-    const graphqlVariables = JSON.stringify({ date: dateStr, venueCode: venueCode });
-    const graphqlUrl = `https://info.cld.hkjc.com/graphql/base-get/?query=${encodeURIComponent(graphqlQuery)}&operationName=racing&variables=${encodeURIComponent(graphqlVariables)}`;
+    const graphqlUrl = buildRacingGraphqlUrl(dateStr, venueCode);
 
     try {
-        const response = await axios.get(graphqlUrl, { headers: hkjcHeaders, timeout: 8000 });
-        const rawData = response.data;
+        const rawData = await fetchJsonWithTimeout(graphqlUrl, { headers: hkjcHeaders }, 8000);
         const raceMeetings = rawData?.data?.raceMeetings || rawData?.raceMeetings || [];
 
         if (!raceMeetings || raceMeetings.length === 0) {
@@ -743,7 +729,7 @@ app.get('/api/meeting-results', async (c) => {
             return {
                 raceNo: race.no,
                 status: race.status || "SCHEDULED",
-                topRunners: topRunners
+                topRunners
             };
         });
 
@@ -754,14 +740,12 @@ app.get('/api/meeting-results', async (c) => {
             totalRaces: formattedRaces.length,
             races: formattedRaces
         });
-
     } catch (err) {
         console.error('獲取全日賽果失敗:', err.message);
         return jsonResponse(c, { status: 'error', message: '無法連接馬會伺服器或解析失敗', errorDetails: err.message }, 500);
     }
 });
 
-// 7. 平台心水 API (支援多賽日並核對 meetingDate 與 venue)
 app.get('/api/platform-picks', (c) => {
     const dateStr = (c.req.query('date') || '').trim();
     const venueCode = (c.req.query('venue') || '').trim().toUpperCase();
@@ -771,33 +755,11 @@ app.get('/api/platform-picks', (c) => {
         const meetingsMap = rawData.meetings || {};
         const meetingKey = (dateStr && venueCode) ? `${dateStr}_${venueCode}` : null;
 
-        let matchedMeetingPicks = null;
-        if (meetingKey) {
-            const candidate = meetingsMap[meetingKey];
-            const cDate = String(candidate?.meetingDate || candidate?.date || '').trim();
-            const cVenue = String(candidate?.venue || candidate?.venueCode || '').trim().toUpperCase();
-            const isMatched = Boolean(candidate)
-                && (!cDate || cDate === dateStr)
-                && (!cVenue || cVenue === venueCode);
-
-            matchedMeetingPicks = isMatched
-                ? {
-                    meetingDate: cDate || dateStr,
-                    venue: cVenue || venueCode,
-                    races: (candidate.races && typeof candidate.races === 'object') ? candidate.races : {}
-                }
-                : {
-                    meetingDate: dateStr,
-                    venue: venueCode,
-                    races: {}
-                };
-        }
-
         return jsonResponse(c, {
             status: 'success',
             updatedAt: rawData.updatedAt || null,
             title: rawData.title || '平台心水',
-            meetingKey: meetingKey,
+            meetingKey,
             meetingDate: dateStr || null,
             venue: venueCode || null,
             meetings: meetingsMap
