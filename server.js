@@ -193,12 +193,12 @@ app.get('/api/meetings', (c) => {
     }
 });
 
-// 2. 核心排位數據 API (已新增 finalPosition 賽果名次)
+// 2. 核心排位數據 API (已新增 finalPosition 賽果名次 + 賽日/馬場吻合校驗)
 app.get('/api/odds', async (c) => {
-    const dateStr = c.req.query('date') || '2026-11-04';
-    const venueCode = c.req.query('venue') || 'HV';
+    const dateStr = (c.req.query('date') || '2026-11-04').trim();
+    const venueCode = (c.req.query('venue') || 'HV').trim().toUpperCase();
 
-    const graphqlQuery = `query racing($date:String$venueCode:String){raceMeetings(date:$date venueCode:$venueCode){status currentNumberOfRace totalInvestment races{no status runners{id no standbyNo status name_ch name_en horse{id code}color barrierDrawNumber handicapWeight currentWeight currentRating internationalRating gearInfo racingColorFileName allowance trainerPreference last6run saddleClothNo trumpCard priority finalPosition deadHeat winOdds jockey{code name_en name_ch}trainer{code name_en name_ch}}}}}`;
+    const graphqlQuery = `query racing($date:String$venueCode:String){raceMeetings(date:$date venueCode:$venueCode){date venueCode status currentNumberOfRace totalInvestment races{no status runners{id no standbyNo status name_ch name_en horse{id code}color barrierDrawNumber handicapWeight currentWeight currentRating internationalRating gearInfo racingColorFileName allowance trainerPreference last6run saddleClothNo trumpCard priority finalPosition deadHeat winOdds jockey{code name_en name_ch}trainer{code name_en name_ch}}}}}`;
     const graphqlVariables = JSON.stringify({ date: dateStr, venueCode: venueCode });
     const graphqlUrl = `https://info.cld.hkjc.com/graphql/base-get/?query=${encodeURIComponent(graphqlQuery)}&operationName=racing&variables=${encodeURIComponent(graphqlVariables)}`;
 
@@ -212,11 +212,28 @@ app.get('/api/odds', async (c) => {
                 return jsonResponse(c, {
                     status: "no_data",
                     message: `馬會於 ${dateStr} (${venueCode}) 未有賽事資料或排位表。`,
+                    meetingDate: dateStr,
+                    venue: venueCode,
                     races: []
                 }, 404);
             }
 
-            const meeting = raceMeetings[0];
+            // 💡 只認同日期與馬場完全吻合的賽日，防止馬會回傳下個賽日資料卻套用舊日期
+            const meeting = raceMeetings.find(m =>
+                m.date === dateStr &&
+                String(m.venueCode || '').toUpperCase() === venueCode
+            );
+
+            if (!meeting) {
+                return jsonResponse(c, {
+                    status: "no_data",
+                    message: `馬會於 ${dateStr} (${venueCode}) 未有吻合的賽事資料或排位表已下架。`,
+                    meetingDate: dateStr,
+                    venue: venueCode,
+                    races: []
+                }, 404);
+            }
+
             const racesList = meeting.races || [];
 
             const formattedRaces = racesList.map(race => {
@@ -248,9 +265,9 @@ app.get('/api/odds', async (c) => {
 
             return jsonResponse(c, {
                 status: "success",
-                message: `成功取得馬會官方排位及名次數據 (${dateStr})`,
-                meetingDate: dateStr,
-                venue: venueCode,
+                message: `成功取得馬會官方排位及名次數據 (${meeting.date} ${meeting.venueCode})`,
+                meetingDate: meeting.date,
+                venue: meeting.venueCode,
                 totalRaces: formattedRaces.length,
                 races: formattedRaces
             });
