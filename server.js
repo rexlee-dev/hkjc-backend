@@ -133,6 +133,38 @@ const WEATHER_STATION_QUERY = `query Weather {
 // 記憶體快取
 const oddsCache = {};
 
+// 從 runner.id（例如 "20261206ST01J532"）解析實際賽事日期、場地、場次及馬匹代碼
+function parseRunnerMeetingId(runnerId) {
+    const raw = String(runnerId || '').trim();
+    const m = raw.match(/^(\d{4})(\d{2})(\d{2})([A-Z]{2})(\d{2})([A-Z0-9]+)$/i);
+    if (!m) return null;
+    return {
+        date: `${m[1]}-${m[2]}-${m[3]}`,
+        venue: m[4].toUpperCase(),
+        raceNo: parseInt(m[5], 10),
+        horseCode: m[6].toUpperCase()
+    };
+}
+
+// 從 raceMeetings / races 推導出真實賽事日期與場地
+function extractActualMeetingFromRaces(racesList, requestedDate, requestedVenue) {
+    if (!Array.isArray(racesList)) return { date: null, venue: null };
+
+    for (const race of racesList) {
+        for (const r of (race?.runners || [])) {
+            const parsed = parseRunnerMeetingId(r?.id);
+            if (parsed && parsed.date && parsed.venue) {
+                return { date: parsed.date, venue: parsed.venue };
+            }
+        }
+    }
+
+    return {
+        date: requestedDate || null,
+        venue: requestedVenue ? requestedVenue.toUpperCase() : null
+    };
+}
+
 async function postHkjcGraphQL(query, variables = null, operationName = null) {
     const payload = { query, variables };
     if (operationName) payload.operationName = operationName;
@@ -185,13 +217,12 @@ app.get('/api/meetings', (c) => {
         console.error('Error reading meetings data:', err.message);
         return jsonResponse(c, {
             status: 'success',
-            meetings: [
-            ]
+            meetings: []
         });
     }
 });
 
-// 2. 核心排位數據 API (還原有效 GraphQL Query 欄位，避免 HKJC 回傳 400)
+// 2. 核心排位數據 API (透過 runner.id 校對實際賽日與場地，避免跨日錯配)
 app.get('/api/odds', async (c) => {
     const dateStr = (c.req.query('date') || '2026-11-04').trim();
     const venueCode = (c.req.query('venue') || 'HV').trim().toUpperCase();
@@ -218,27 +249,56 @@ app.get('/api/odds', async (c) => {
 
             const meeting = raceMeetings[0];
             const racesList = meeting.races || [];
+            const actualMeta = extractActualMeetingFromRaces(racesList, dateStr, venueCode);
+
+            if (
+                (actualMeta.date && actualMeta.date !== dateStr) ||
+                (actualMeta.venue && actualMeta.venue !== venueCode)
+            ) {
+                return jsonResponse(c, {
+                    status: "no_data",
+                    message: `請求賽日 (${dateStr} ${venueCode}) 與馬會實際返回賽事 (${actualMeta.date || '未知'} ${actualMeta.venue || '未知'}) 不符。`,
+                    requestedDate: dateStr,
+                    requestedVenue: venueCode,
+                    actualMeetingDate: actualMeta.date,
+                    actualVenue: actualMeta.venue,
+                    meetingDate: dateStr,
+                    venue: venueCode,
+                    totalRaces: 0,
+                    races: []
+                }, 404);
+            }
+
+            const effectiveDate = actualMeta.date || dateStr;
+            const effectiveVenue = actualMeta.venue || venueCode;
 
             const formattedRaces = racesList.map(race => {
-                const runners = (race.runners || []).map(r => ({
-                    horseNo: r.no ?? r.saddleClothNo ?? "-",
-                    horseName: r.name_ch || r.name_en || "-",
-                    horseNameEn: r.name_en || "",
-                    draw: r.barrierDrawNumber ?? "-",
-                    weight: r.handicapWeight ?? "-",
-                    rating: r.currentRating ?? "-",
-                    last6run: r.last6run ?? "-",
-                    gearInfo: r.gearInfo ?? "",
-                    jockey: r.jockey?.name_ch || r.jockey?.name_en || "-",
-                    trainer: r.trainer?.name_ch || r.trainer?.name_en || "-",
-                    status: r.status || "NORMAL",
-                    finalPosition: r.finalPosition ?? "-",
-                    deadHeat: r.deadHeat ?? false,
-                    winOdds: "-",
-                    plaOdds: "-"
-                }));
+                const runners = (race.runners || []).map(r => {
+                    const parsedId = parseRunnerMeetingId(r.id);
+                    return {
+                        runnerId: r.id || "",
+                        horseCode: parsedId?.horseCode || r.horse?.code || "",
+                        horseNo: r.no ?? r.saddleClothNo ?? "-",
+                        horseName: r.name_ch || r.name_en || "-",
+                        horseNameEn: r.name_en || "",
+                        draw: r.barrierDrawNumber ?? "-",
+                        weight: r.handicapWeight ?? "-",
+                        rating: r.currentRating ?? "-",
+                        last6run: r.last6run ?? "-",
+                        gearInfo: r.gearInfo ?? "",
+                        jockey: r.jockey?.name_ch || r.jockey?.name_en || "-",
+                        trainer: r.trainer?.name_ch || r.trainer?.name_en || "-",
+                        status: r.status || "NORMAL",
+                        finalPosition: r.finalPosition ?? "-",
+                        deadHeat: r.deadHeat ?? false,
+                        winOdds: "-",
+                        plaOdds: "-"
+                    };
+                });
 
                 return {
+                    meetingDate: effectiveDate,
+                    venue: effectiveVenue,
                     raceNo: race.no,
                     status: race.status || "SCHEDULED",
                     totalRunners: runners.length,
@@ -248,9 +308,9 @@ app.get('/api/odds', async (c) => {
 
             return jsonResponse(c, {
                 status: "success",
-                message: `成功取得馬會官方排位及名次數據 (${dateStr} ${venueCode})`,
-                meetingDate: dateStr,
-                venue: venueCode,
+                message: `成功取得馬會官方排位及名次數據 (${effectiveDate} ${effectiveVenue})`,
+                meetingDate: effectiveDate,
+                venue: effectiveVenue,
                 totalRaces: formattedRaces.length,
                 races: formattedRaces
             });
@@ -490,7 +550,7 @@ app.get('/api/weather-meeting', async (c) => {
 
     const cacheKey = `weather_meeting_${requestedVenue || 'ALL'}_${requestedDate || 'LATEST'}`;
     const now = Date.now();
-    const ttl = 15000; // 15 秒快取，減輕 GraphQL 請求壓力
+    const ttl = 15000;
 
     if (oddsCache[cacheKey] && (now - oddsCache[cacheKey].timestamp < ttl)) {
         return jsonResponse(c, oddsCache[cacheKey].data);
@@ -618,10 +678,10 @@ app.get('/api/weather-meeting', async (c) => {
     return jsonResponse(c, payload);
 });
 
-// 💡 參考 /api/odds 的成功架構，只輸出全日各場次的頭4名賽果
+// 💡 參考 /api/odds 的成功架構，只輸出全日各場次的頭4名賽果（同步透過 runner.id 校對賽日與場地）
 app.get('/api/meeting-results', async (c) => {
-    const dateStr = c.req.query('date');
-    const venueCode = c.req.query('venue');
+    const dateStr = (c.req.query('date') || '').trim();
+    const venueCode = (c.req.query('venue') || '').trim().toUpperCase();
     
     if (!dateStr || !venueCode) {
         return jsonResponse(c, { status: 'error', message: '請提供 date 與 venue 參數 (例如: ?date=2026-11-08&venue=ST)' }, 400);
@@ -646,8 +706,29 @@ app.get('/api/meeting-results', async (c) => {
 
         const meeting = raceMeetings[0];
         const racesList = meeting.races || [];
+        const actualMeta = extractActualMeetingFromRaces(racesList, dateStr, venueCode);
 
-        // 整理輸出：只保留場次狀態，且馬匹只篩選出頭4名 (finalPosition 1-4)
+        if (
+            (actualMeta.date && actualMeta.date !== dateStr) ||
+            (actualMeta.venue && actualMeta.venue !== venueCode)
+        ) {
+            return jsonResponse(c, {
+                status: "no_data",
+                message: `請求賽日 (${dateStr} ${venueCode}) 與馬會實際返回賽事 (${actualMeta.date || '未知'} ${actualMeta.venue || '未知'}) 不符。`,
+                requestedDate: dateStr,
+                requestedVenue: venueCode,
+                actualMeetingDate: actualMeta.date,
+                actualVenue: actualMeta.venue,
+                meetingDate: dateStr,
+                venue: venueCode,
+                totalRaces: 0,
+                races: []
+            }, 404);
+        }
+
+        const effectiveDate = actualMeta.date || dateStr;
+        const effectiveVenue = actualMeta.venue || venueCode;
+
         const formattedRaces = racesList.map(race => {
             const topRunners = (race.runners || [])
                 .map(r => ({
@@ -662,14 +743,14 @@ app.get('/api/meeting-results', async (c) => {
             return {
                 raceNo: race.no,
                 status: race.status || "SCHEDULED",
-                topRunners: topRunners // 僅包含頭4名馬匹
+                topRunners: topRunners
             };
         });
 
         return jsonResponse(c, {
             status: 'success',
-            meetingDate: dateStr,
-            venue: venueCode,
+            meetingDate: effectiveDate,
+            venue: effectiveVenue,
             totalRaces: formattedRaces.length,
             races: formattedRaces
         });
@@ -679,7 +760,6 @@ app.get('/api/meeting-results', async (c) => {
         return jsonResponse(c, { status: 'error', message: '無法連接馬會伺服器或解析失敗', errorDetails: err.message }, 500);
     }
 });
-
 
 // 7. 平台心水 API (支援多賽日並核對 meetingDate 與 venue)
 app.get('/api/platform-picks', (c) => {
