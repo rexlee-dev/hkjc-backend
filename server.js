@@ -186,8 +186,6 @@ app.get('/api/meetings', (c) => {
         return jsonResponse(c, {
             status: 'success',
             meetings: [
-                { date: "2026-11-04", venue: "HV", name: "2026-11-04 跑馬地 (HV)" },
-                { date: "2026-11-08", venue: "ST", name: "2026-11-08 沙田 (ST)" }
             ]
         });
     }
@@ -409,9 +407,9 @@ app.get('/api/mutliPool-odds', async (c) => {
 
 // 5. 爬取官方網頁本地賽事資訊 API (專注處理 ST / HV)
 app.get('/api/scrape-race', async (c) => {
-    const dateStr = c.req.query('date') || '2026-11-08'; // 格式: YYYY-MM-DD
-    const venue = (c.req.query('venue') || 'ST').toUpperCase();
-    const raceNo = c.req.query('raceNo') || '1';
+    const dateStr = c.req.query('date'); // 格式: YYYY-MM-DD
+    const venue = (c.req.query('venue')).toUpperCase();
+    const raceNo = c.req.query('raceNo');
 
     if (venue !== 'ST' && venue !== 'HV') {
         return jsonResponse(c, {
@@ -722,7 +720,6 @@ app.get('/api/platform-picks', (c) => {
             meetingKey: meetingKey,
             meetingDate: dateStr || null,
             venue: venueCode || null,
-            meetingPicks: matchedMeetingPicks,
             meetings: meetingsMap
         });
     } catch (err) {
