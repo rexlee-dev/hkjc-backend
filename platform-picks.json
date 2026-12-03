@@ -3,6 +3,8 @@
   "title": "平台賽前預測",
   "meetings": {
     "2026-12-02_HV": {
+      "meetingDate": "2026-12-02",
+      "venue": "HV",
       "races": {
         "1": {
           "rank1": "10",
