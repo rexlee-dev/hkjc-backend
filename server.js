@@ -683,7 +683,7 @@ app.get('/api/meeting-results', async (c) => {
 });
 
 
-// 7. 平台心水 API (讀取 platform-picks.json 供所有用戶同步)
+// 7. 平台心水 API (支援多賽日並核對 meetingDate 與 venue)
 app.get('/api/platform-picks', (c) => {
     const dateStr = (c.req.query('date') || '').trim();
     const venueCode = (c.req.query('venue') || '').trim().toUpperCase();
@@ -693,12 +693,36 @@ app.get('/api/platform-picks', (c) => {
         const meetingsMap = rawData.meetings || {};
         const meetingKey = (dateStr && venueCode) ? `${dateStr}_${venueCode}` : null;
 
+        let matchedMeetingPicks = null;
+        if (meetingKey) {
+            const candidate = meetingsMap[meetingKey];
+            const cDate = String(candidate?.meetingDate || candidate?.date || '').trim();
+            const cVenue = String(candidate?.venue || candidate?.venueCode || '').trim().toUpperCase();
+            const isMatched = Boolean(candidate)
+                && (!cDate || cDate === dateStr)
+                && (!cVenue || cVenue === venueCode);
+
+            matchedMeetingPicks = isMatched
+                ? {
+                    meetingDate: cDate || dateStr,
+                    venue: cVenue || venueCode,
+                    races: (candidate.races && typeof candidate.races === 'object') ? candidate.races : {}
+                }
+                : {
+                    meetingDate: dateStr,
+                    venue: venueCode,
+                    races: {}
+                };
+        }
+
         return jsonResponse(c, {
             status: 'success',
             updatedAt: rawData.updatedAt || null,
             title: rawData.title || '平台心水',
             meetingKey: meetingKey,
-            meetingPicks: meetingKey ? (meetingsMap[meetingKey] || { races: {} }) : null,
+            meetingDate: dateStr || null,
+            venue: venueCode || null,
+            meetingPicks: matchedMeetingPicks,
             meetings: meetingsMap
         });
     } catch (err) {
