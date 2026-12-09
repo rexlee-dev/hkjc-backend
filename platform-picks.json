@@ -1,109 +1,92 @@
+
 {
-  "updatedAt": "2026-12-06",
+  "updatedAt": "2026-12-09",
   "title": "平台賽前預測",
   "meetings": {
-    "2026-12-06_ST": {
-      "meetingDate": "2026-12-06",
-      "venue": "ST",
+    "2026-12-09_HV": {
+      "meetingDate": "2026-12-09",
+      "venue": "HV",
       "races": {
         "1": {
           "rank1": "1",
-          "rank2": "7",
-          "rank3": "9",
-          "rank4": "5",
-          "untrust1": "2",
+          "rank2": "4",
+          "rank3": "3",
+          "rank4": "11",
+          "untrust1": "6",
           "untrust2": "",
-          "remark": "爭勝首選：1號銀亮濠俠 MACANESE MASTER。次選：7號爆熱 VIVA CHALEUR。位置及冷門考慮：9號多彩多姿 COLOURFUL WINNER、5號大浪園田 WAVE GARDEN。投注方向：1號獨贏，9號及7號位置。注意7號外檔及5號負磅。避險：2號前衛火影 BLAZING BEAM。把握度6/10。"
+          "remark": "爭勝首選：1號領航多福 CASA PRIMO。最近兩仗取得第2及第3，最近一次跑馬地1200米末段表現理想，但今仗負135磅及排7檔，走位有風險。次選：4號源好運 SUPER DRAGON，近期表現穩定，但出賽10次仍未勝出。位置及冷門考慮：3號有盈勇士 LEGEND STAR、11號果然僥倖 ALWAYS FLUKE，後者負123磅及排2檔有利。投注方向：1號位置，1-4及1-11位置Q。避險：6號智勝攻略 TACTICAL COMMAND，近六仗10/11/7/10/7/10且排11檔。信心62/100。"
         },
         "2": {
-          "rank1": "11",
+          "rank1": "8",
           "rank2": "7",
-          "rank3": "3",
-          "rank4": "2",
-          "untrust1": "8",
+          "rank3": "2",
+          "rank4": "4",
+          "untrust1": "3",
           "untrust2": "",
-          "remark": "爭勝首選：11號東方魅影 ORIENTAL SURPRISE。次選：7號神駒馬靈 SOARING BRONCO。位置及冷門考慮：3號光輝歲月 HAILTOTHEVICTORS、2號保羅輝煌 GLORIOUS ST PAUL'S。投注方向：11號獨贏，7號及3號位置。11號低負磅及近期穩定性值得重視。避險：8號堅多福 SUPER SICARIO。把握度6.4/10。"
+          "remark": "爭勝首選：8號頑童 KWAI CHUNG TALENTS，近六仗4/1/2/3/5/3，排3檔負123磅，預計可取得有利前列位置。次選：7號有情有義 DECISION LINK，排2檔，由莫雷拉策騎，位置能力值得留意。第三選：2號龍虎精神 GRIT SPIRIT，上一仗勝出但今場負135磅。第四選：4號鬥志波 BUCEPHALAS，近仗勝出但排11檔。投注方向：8號及7號位置，8-7位置Q，2號作輔助。避險：3號丞匡掠影 DARYL FLASH，排12檔且近期表現不穩。信心65/100。"
         },
         "3": {
-          "rank1": "1",
-          "rank2": "11",
-          "rank3": "2",
-          "rank4": "7",
-          "untrust1": "9",
+          "rank1": "6",
+          "rank2": "9",
+          "rank3": "3",
+          "rank4": "10",
+          "untrust1": "4",
           "untrust2": "",
-          "remark": "爭勝首選：1號八玲瓏 PRIME ACE。次選：11號升升雙息 DOUBLE ALPHA。位置及冷門考慮：2號晨曦鳳凰 AURORA PHOENIX、7號極歡欣 GAUDIUM MAGNUM。投注方向：1號獨贏，11號位置。2號及7號仍有出賽經驗不足或近績不穩的風險。避險：9號乾坤圈 BOLTZ。新馬及少賽績馬匹較多，宜保守。把握度5.5/10。"
+          "remark": "爭勝首選：6號順善寶 WINNING MACHINE，近六仗2/1/3/1/2/2，近期極為穩定，由莫雷拉策騎，但排8檔且預計步速偏快。次選：9號創寶駒 GALLANT DESIGN，近六仗2/5/2/4/2/3，排2檔及由麥道朗策騎，位置機會甚高。第三選：3號環球英雄 WORLD HERO，有一定勝出能力但排10檔。第四選：10號團結戰靈 GENIUS BABY，負118磅及排4檔有利，但整體勝出能力仍待證明。投注方向：6號獨贏及位置，9號位置，6-9位置Q。避險：4號紅愛舍 FIND MY LOVE，近期缺乏穩定前列表現。信心70/100。"
         },
         "4": {
-          "rank1": "2",
+          "rank1": "4",
           "rank2": "1",
-          "rank3": "11",
-          "rank4": "6",
-          "untrust1": "7",
+          "rank3": "3",
+          "rank4": "7",
+          "untrust1": "8",
           "untrust2": "",
-          "remark": "爭勝首選：2號伶俐驫駒 SPEEDY SMARTIE。次選：1號穿甲戰鷹 ARMOUR WAR EAGLE。位置及冷門考慮：11號嘉應光彩 KA YING RADIANCE、6號星系之錶 SAINT JOSE PATCH。投注方向：2號獨贏，1號及11號位置。2號近期穩定且檔位理想，1號近績具爭勝能力但負磅較重。避險：7號贏得自然 NATURAL HIGH。把握度6.4/10。"
+          "remark": "爭勝首選：4號紅海旺 RUBY THRIVE，近六仗3/2/4/1/2/3，排1檔負132磅，近期穩定且有利省位。次選：1號星球勇士 JEDI SPURS，之前連續跑入前列，排3檔，是主要對手。第三選：3號非凡時刻 INCREDIBLE MOMENT，近期3/1/2，但排9檔。第四選：7號鄉村威龍 COUNTRY PRIDE，近期位置表現不俗，負127磅。投注方向：4號位置，4-1及4-7位置Q。避險：8號路路勁 LOOKING BRIGHT，排11檔且近期表現不穩。注意本場按官方詳細賽事頁及步速圖以1000米分析。信心67/100。"
         },
         "5": {
-          "rank1": "1",
-          "rank2": "10",
-          "rank3": "9",
-          "rank4": "8",
-          "untrust1": "2",
+          "rank1": "9",
+          "rank2": "2",
+          "rank3": "4",
+          "rank4": "12",
+          "untrust1": "5",
           "untrust2": "",
-          "remark": "爭勝首選：1號美麗大獎 BEAUTY AWARD。次選：10號你知我寶 MIGHTY FIGHTER。位置及冷門考慮：9號好運年 LUCKY YEAR、8號文明福星 LUCKY MAN。投注方向：1號獨贏，10號及9號位置。1號近期勝出但須留意13檔及135磅；10號內檔及近期穩定性值得重視。避險：2號我做到 I CAN。把握度6/10。"
+          "remark": "爭勝首選：9號金駒永騰 LUCK IS BACK，近六仗2/2/2/4/5/1，排1檔負126磅，位置穩定性突出，但獨贏能力仍需保留。次選：2號深心星 SKY DEEP，近六仗8/2/4/2/5/2，排4檔，位置能力佳。第三選：4號赤風驪 VERMILION TEMPEST，上一仗勝出，但排9檔。第四選：12號紅磚戰士 RED BRICK WARRIOR，負119磅及排2檔，具冷門位置機會。投注方向：9號及2號位置，9-2位置Q，12號小額位置考慮。避險：5號活力精神 ABSOLUTE AWAKENED，近期欠缺連續競爭力。信心64/100。"
         },
         "6": {
           "rank1": "1",
-          "rank2": "2",
-          "rank3": "3",
+          "rank2": "10",
+          "rank3": "2",
           "rank4": "4",
-          "untrust1": "5",
+          "untrust1": "11",
           "untrust2": "",
-          "remark": "爭勝首選：1號展高昇 TYCOON STAR。次選：2號威利金箭 PUBLIC ATTENTION。位置及冷門考慮：3號俏眼光 SIGHT HERMOSO、4號好評如潮 GLOWING PRAISES。投注方向：1號可考慮獨贏，但必須控制注碼；2號及3號作位置考慮。1號兩次試閘第一，操練訊號正面，但沒有正式出賽紀錄且排14檔，風險甚高。避險：5號手機錶勁 GOLD PATCH。把握度5.1/10。"
+          "remark": "爭勝首選：1號騰龍四海 DRAGON FOUR SEAS，最近一仗跑第2，具跑馬地1200米經驗，排6檔負132磅。次選：10號領袖勁力 FORZA LEADER，近六仗1/3/12/4/3/2，負122磅有利，但排10檔。第三選：2號快樂神駒 CLOUD NINE，排4檔由潘頓策騎，位置能力佳，但仍未取得頭馬。第四選：4號至合拍 THE PERFECT MATCH，近期表現尚算穩定。投注方向：1號獨贏及位置，2號位置，1-2位置Q；10號作次選覆蓋。避險：11號昇龍戰駒 SYNERGY IN ACTION，最近四仗10/10/14/12，欠缺前列表現。信心69/100。"
         },
         "7": {
-          "rank1": "4",
-          "rank2": "3",
-          "rank3": "9",
-          "rank4": "7",
-          "untrust1": "1",
-          "untrust2": "",
-          "remark": "爭勝首選：4號精明選擇 YODA'S CHOICE。次選：3號本領非凡 GLORIOUS JOURNEY。位置及冷門考慮：9號喜駿昇星 HERO RISING、7號超加加 CHILL KAKA。投注方向：4號獨贏，3號及9號位置。4號近期兩次勝出且排3檔，條件較理想；9號負磅較輕但排14檔。避險：1號綠色鐵蹄 HOTT SHOTT。把握度6.1/10。"
-        },
-        "8": {
-          "rank1": "6",
-          "rank2": "5",
-          "rank3": "12",
-          "rank4": "10",
-          "untrust1": "1",
-          "untrust2": "",
-          "remark": "爭勝首選：6號機不可失 NEVER SETTLE。次選：5號洪才 PROUD BOX。位置及冷門考慮：12號將傲 INVICTUS、10號潮流勇駒 TRENDY RUSH。投注方向：6號獨贏，5號及12號位置。5號曾有健康紀錄，但不應單憑歷史獸醫紀錄排除；12號內檔及輕磅有利。避險：1號八仟好運 MASTER LUCKY，主要考慮近期表現、外檔及頂磅。把握度6/10。"
-        },
-        "9": {
-          "rank1": "5",
-          "rank2": "1",
-          "rank3": "11",
-          "rank4": "2",
-          "untrust1": "3",
-          "untrust2": "",
-          "remark": "爭勝首選：5號致力之城 BUSTLING CITY。次選：1號維港智能 VICTOR THE WINNER。位置及冷門考慮：11號觀眾之力 TARGET AUDIENCE、2號興馳千里 TURQUOISE VELOCITY。投注方向：5號獨贏優先，1號位置，11號位置冷門。5號近六仗三勝三次第二，實戰及操練均有支持；11號低負磅及內檔值得留意。避險：3號精英雄心 TALENTS AMBITION，綜合近績、檔位及尚未解除的健康不確定性。把握度6.7/10。"
-        },
-        "10": {
           "rank1": "5",
           "rank2": "8",
-          "rank3": "6",
-          "rank4": "14",
+          "rank3": "7",
+          "rank4": "6",
           "untrust1": "2",
           "untrust2": "",
-          "remark": "爭勝首選：5號勁勇皇駒 KING DANCE。次選：8號正義波 PRAY FOR JUSTICE。位置及冷門考慮：6號開心福駒 SO NAIVE、14號奮鬥心 SUPREME AGILITY。投注方向：5號獨贏，8號及6號位置。5號最近一仗勝出且近期操練正常，但過往曾有中途收停紀錄，不宜過度重注。避險：2號專業大師 PROFESSIONAL LAD。把握度6.1/10。"
+          "remark": "爭勝首選：5號做好自己 DO YOUR PART，最近一仗勝出，排6檔負127磅，若能控制前速有機會爭勝。次選：8號細水長流 FLOW WATER FLOW，近六仗4/3/6/4/5/1，表現穩定，由莫雷拉策騎。第三選：7號大千雄心 AUDACIOUS PURSUIT，近仗有勝出紀錄，但表現波幅較大。第四選：6號泰力 POWER OF VITAM，排3檔，由麥道朗策騎，具位置機會。投注方向：5號及8號位置，5-8位置Q；7號小額獨贏考慮。避險：2號將睿 LOCH TAY，排10檔及負133磅，外檔與負磅構成風險。信心66/100。"
         },
-        "11": {
+        "8": {
           "rank1": "5",
-          "rank2": "8",
+          "rank2": "7",
           "rank3": "4",
-          "rank4": "2",
-          "untrust1": "14",
+          "rank4": "3",
+          "untrust1": "",
           "untrust2": "",
-          "remark": "爭勝首選：5號同心同樂 RIDING TOGETHER。次選：8號潮州精神 CHIU CHOW SPIRIT。位置及冷門考慮：4號包裝明將 PACKING GLORY、2號領創優勢 LEADING ADVANTAGE。投注方向：5號及8號位置優先，4號具勝出能力但受14檔影響。2號只有一次正式出賽紀錄，存在較大不確定性。避險：14號川河煌駒 SCORCHING LEGEND。把握度5.5/10。"
+          "remark": "爭勝首選：5號財將 TYCOON RESOURCES，五仗取得3勝1亞，排2檔由潘頓策騎，條件吸引，但樣本較少且最近一仗跑第2。次選：7號繼往開來 DANICA'S CHOICE，近六仗2/2/1/2/1/5，穩定性高，排4檔。第三選：4號驕陽雄心 LEADING AGILITY，近六仗1/1/2/1/3/1，實力強但排12檔。第四選：3號踏雪尋梅 GIANT BALLON，近期有連勝紀錄但排11檔。投注方向：5號及7號位置，5-7位置Q；4號及3號作防守。避險：本場不列明確避險馬，四匹以外仍有具競爭力的馬匹。預計步速偏快，需留意外檔馬的走位消耗。信心68/100。"
+        },
+        "9": {
+          "rank1": "4",
+          "rank2": "3",
+          "rank3": "2",
+          "rank4": "9",
+          "untrust1": "6",
+          "untrust2": "",
+          "remark": "爭勝首選：4號幸運派彩 POPE CODY，近六仗1/3/4/1/2/6，排3檔負120磅，近期有勝出及前列表現。次選：3號一生好彩 LUCKY SAM GOR，近六仗2/1/5/3/7/2，有6場頭馬紀錄，排8檔是主要考驗。第三選：2號極光之子 LE ZONDA，之前連勝三仗但最近兩仗跑第5，排1檔仍有競爭力。第四選：9號一定超 DAZZLING FIT，負117磅及排6檔，適合作冷門位置考慮。投注方向：4號獨贏及位置，3號位置，4-3位置Q；2號作防守。避險：6號非惟僥倖 AWESOME FLUKE，近六仗10/4/7/10/11/9，近期未見明顯反彈。信心69/100。"
         }
       }
     }
