@@ -958,8 +958,3 @@ app.get('/api/jockey-stats', async (c) => {
 });
 
 export default app;
-```[cite: 9]
-
-### 部署後快速驗證
-* `GET /api/jockey-stats?season=26/27`：檢查回傳 `status: "success"` 及每名騎師嘅 `tracks.all`、`tracks.st_turf`、`tracks.st_awt`、`tracks.hv_turf` 數值。
-* `GET /api/jockey-stats?season=25/26`：檢查上季 `25/26` 數據係咪正常返回。
