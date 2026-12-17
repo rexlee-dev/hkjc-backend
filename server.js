@@ -27,6 +27,7 @@ const hkjcHeaders = {
 const HKJC_GRAPHQL_POST_URL = 'https://info.cld.hkjc.com/graphql/base/';
 const RACING_QUERY = `query racing($date:String$venueCode:String){raceMeetings(date:$date venueCode:$venueCode){status currentNumberOfRace totalInvestment races{no status runners{id no standbyNo status name_ch name_en horse{id code}color barrierDrawNumber handicapWeight currentWeight currentRating internationalRating gearInfo racingColorFileName allowance trainerPreference last6run saddleClothNo trumpCard priority finalPosition deadHeat winOdds jockey{code name_en name_ch}trainer{code name_en name_ch}}}}}`;
 const POOL_ODDS_QUERY = `query sp4e_racing_pmPool($date:String$venueCode:String$oddsTypes:[OddsType]$raceNo:Int){raceMeetings(date:$date venueCode:$venueCode){pmPools(oddsTypes:$oddsTypes raceNo:$raceNo){id status sellStatus oddsType lastUpdateTime oddsLastUpdateTime guarantee minTicketCost name_en name_ch leg{number races}cWinSelections{composite name_ch name_en starters}oddsNodes{combString oddsValue hotFavourite oddsDropValue bankerOdds{combString oddsValue}}}}}`;
+
 const JOCKEY_RANKING_QUERY = `
 query rw_GetJockeyRanking($season: String) {
   jockeyStat(season: $season) {
@@ -37,6 +38,42 @@ query rw_GetJockeyRanking($season: String) {
     id
     isCurSsn
     season
+    ssnStat {
+      numFirst
+      numSecond
+      numThird
+      numFourth
+      numFifth
+      numStarts
+      stakeWon
+      trk
+      ven
+    }
+    dhStat {
+      numFirst
+      numSecond
+      numThird
+      numFourth
+      numFifth
+      numStarts
+      stakeWon
+      trk
+      ven
+    }
+  }
+}`;
+
+const TRAINER_RANKING_QUERY = `
+query rw_GetTrainerRanking($season: String) {
+  trainerStat(season: $season) {
+    code
+    name_ch
+    name_en
+    status
+    id
+    isCurSsn
+    season
+    visitingIndex
     ssnStat {
       numFirst
       numSecond
@@ -302,7 +339,7 @@ function finalizeBucket(bucket) {
     };
 }
 
-function aggregateJockeyByTrack(ssnStatList) {
+function aggregateStatByTrack(ssnStatList) {
     const raw = {
         all: createEmptyStatBucket(),
         st_turf: createEmptyStatBucket(),
@@ -371,7 +408,34 @@ async function fetchHkjcJockeySeason(season) {
         status: j.status,
         isCurSsn: Boolean(j.isCurSsn),
         season: j.season || season,
-        tracks: aggregateJockeyByTrack(j.ssnStat)
+        tracks: aggregateStatByTrack(j.ssnStat)
+    }));
+
+    oddsCache[cacheKey] = { timestamp: now, data: formatted };
+    return formatted;
+}
+
+async function fetchHkjcTrainerSeason(season) {
+    const cacheKey = `trainer_stat_${season}`;
+    const now = Date.now();
+    const ttlMs = 5 * 60 * 1000;
+
+    if (oddsCache[cacheKey] && (now - oddsCache[cacheKey].timestamp < ttlMs)) {
+        return oddsCache[cacheKey].data;
+    }
+
+    const data = await postHkjcGraphQL(TRAINER_RANKING_QUERY, { season }, 'rw_GetTrainerRanking');
+    const list = Array.isArray(data?.trainerStat) ? data.trainerStat : [];
+    const formatted = list.map(t => ({
+        id: t.id || t.code,
+        code: t.code,
+        name_ch: t.name_ch,
+        name_en: t.name_en,
+        status: t.status,
+        isCurSsn: Boolean(t.isCurSsn),
+        season: t.season || season,
+        visitingIndex: t.visitingIndex ?? null,
+        tracks: aggregateStatByTrack(t.ssnStat)
     }));
 
     oddsCache[cacheKey] = { timestamp: now, data: formatted };
@@ -952,6 +1016,45 @@ app.get('/api/jockey-stats', async (c) => {
         return jsonResponse(c, {
             status: 'error',
             message: '無法取得馬會騎師統計資料',
+            errorDetails: err.message
+        }, 502);
+    }
+});
+
+app.get('/api/trainer-stats', async (c) => {
+    const seasonParam = normalizeSeasonParam(c.req.query('season'));
+
+    try {
+        if (seasonParam === 'all') {
+            const [prevSeason, curSeason] = await Promise.all([
+                fetchHkjcTrainerSeason('25/26'),
+                fetchHkjcTrainerSeason('26/27')
+            ]);
+            return jsonResponse(c, {
+                status: 'success',
+                updatedAt: new Date().toISOString(),
+                seasons: {
+                    '25/26': { label: '上季 (25/26)', trainers: prevSeason },
+                    '26/27': { label: '今季 (26/27)', trainers: curSeason }
+                }
+            });
+        }
+
+        const trainers = await fetchHkjcTrainerSeason(seasonParam);
+        const label = seasonParam === '25/26' ? '上季 (25/26)' : '今季 (26/27)';
+
+        return jsonResponse(c, {
+            status: 'success',
+            updatedAt: new Date().toISOString(),
+            season: seasonParam,
+            label,
+            trainers
+        });
+    } catch (err) {
+        console.warn(`[Trainer-Stats Error (${seasonParam})]: ${err.message}`);
+        return jsonResponse(c, {
+            status: 'error',
+            message: '無法取得馬會練馬師統計資料',
             errorDetails: err.message
         }, 502);
     }
