@@ -27,6 +27,40 @@ const hkjcHeaders = {
 const HKJC_GRAPHQL_POST_URL = 'https://info.cld.hkjc.com/graphql/base/';
 const RACING_QUERY = `query racing($date:String$venueCode:String){raceMeetings(date:$date venueCode:$venueCode){status currentNumberOfRace totalInvestment races{no status runners{id no standbyNo status name_ch name_en horse{id code}color barrierDrawNumber handicapWeight currentWeight currentRating internationalRating gearInfo racingColorFileName allowance trainerPreference last6run saddleClothNo trumpCard priority finalPosition deadHeat winOdds jockey{code name_en name_ch}trainer{code name_en name_ch}}}}}`;
 const POOL_ODDS_QUERY = `query sp4e_racing_pmPool($date:String$venueCode:String$oddsTypes:[OddsType]$raceNo:Int){raceMeetings(date:$date venueCode:$venueCode){pmPools(oddsTypes:$oddsTypes raceNo:$raceNo){id status sellStatus oddsType lastUpdateTime oddsLastUpdateTime guarantee minTicketCost name_en name_ch leg{number races}cWinSelections{composite name_ch name_en starters}oddsNodes{combString oddsValue hotFavourite oddsDropValue bankerOdds{combString oddsValue}}}}}`;
+const JOCKEY_RANKING_QUERY = `
+query rw_GetJockeyRanking($season: String) {
+  jockeyStat(season: $season) {
+    code
+    name_ch
+    name_en
+    status
+    id
+    isCurSsn
+    season
+    ssnStat {
+      numFirst
+      numSecond
+      numThird
+      numFourth
+      numFifth
+      numStarts
+      stakeWon
+      trk
+      ven
+    }
+    dhStat {
+      numFirst
+      numSecond
+      numThird
+      numFourth
+      numFifth
+      numStarts
+      stakeWon
+      trk
+      ven
+    }
+  }
+}`;
 
 const WT_WEATHER_MEETING_QUERY = `query wt_WeatherMeeting( $localSim: LocalSim, $status: [MeetingStatus!])  {
   commonMeetings(localSim: $localSim, status: $status) {
@@ -232,6 +266,116 @@ async function postHkjcGraphQL(query, variables = null, operationName = null) {
 function getLatestReading(readings) {
     if (!Array.isArray(readings) || readings.length === 0) return null;
     return [...readings].sort((a, b) => (b.sequenceNumber || 0) - (a.sequenceNumber || 0))[0];
+}
+
+function createEmptyStatBucket() {
+    return {
+        numFirst: 0,
+        numSecond: 0,
+        numThird: 0,
+        numFourth: 0,
+        numFifth: 0,
+        numStarts: 0,
+        stakeWon: 0
+    };
+}
+
+function addStatToBucket(bucket, row) {
+    if (!row) return;
+    bucket.numFirst += Number(row.numFirst) || 0;
+    bucket.numSecond += Number(row.numSecond) || 0;
+    bucket.numThird += Number(row.numThird) || 0;
+    bucket.numFourth += Number(row.numFourth) || 0;
+    bucket.numFifth += Number(row.numFifth) || 0;
+    bucket.numStarts += Number(row.numStarts) || 0;
+    bucket.stakeWon += Number(row.stakeWon) || 0;
+}
+
+function finalizeBucket(bucket) {
+    const starts = bucket.numStarts;
+    const wins = bucket.numFirst;
+    const top3 = bucket.numFirst + bucket.numSecond + bucket.numThird;
+    return {
+        ...bucket,
+        winRate: starts > 0 ? Number(((wins / starts) * 100).toFixed(2)) : 0,
+        placeRate: starts > 0 ? Number(((top3 / starts) * 100).toFixed(2)) : 0
+    };
+}
+
+function aggregateJockeyByTrack(ssnStatList) {
+    const raw = {
+        all: createEmptyStatBucket(),
+        st_turf: createEmptyStatBucket(),
+        st_awt: createEmptyStatBucket(),
+        hv_turf: createEmptyStatBucket()
+    };
+
+    const rows = Array.isArray(ssnStatList) ? ssnStatList : [];
+    const hasExplicitAll = rows.some(
+        r => String(r?.ven || '').toUpperCase() === 'ALL' && String(r?.trk || '').toUpperCase() === 'ALL'
+    );
+
+    for (const r of rows) {
+        const ven = String(r?.ven || '').trim().toUpperCase();
+        const trk = String(r?.trk || '').trim().toUpperCase();
+
+        if (hasExplicitAll) {
+            if (ven === 'ALL' && trk === 'ALL') {
+                addStatToBucket(raw.all, r);
+            }
+        } else {
+            addStatToBucket(raw.all, r);
+        }
+
+        if (ven === 'ST' && trk === 'TURF') {
+            addStatToBucket(raw.st_turf, r);
+        } else if (ven === 'ST' && trk === 'AWT') {
+            addStatToBucket(raw.st_awt, r);
+        } else if (ven === 'HV' && trk === 'TURF') {
+            addStatToBucket(raw.hv_turf, r);
+        }
+    }
+
+    return {
+        all: finalizeBucket(raw.all),
+        st_turf: finalizeBucket(raw.st_turf),
+        st_awt: finalizeBucket(raw.st_awt),
+        hv_turf: finalizeBucket(raw.hv_turf)
+    };
+}
+
+function normalizeSeasonParam(rawSeason) {
+    const s = String(rawSeason || '').trim();
+    if (s === '25/26' || s === '2025/2026' || s === 'prev' || s === 'last') return '25/26';
+    if (s === '26/27' || s === '2026/2027' || s === 'cur' || s === 'current') return '26/27';
+    if (s === 'all' || s === 'both') return 'all';
+    return '26/27';
+}
+
+async function fetchHkjcJockeySeason(season) {
+    const cacheKey = `jockey_stat_${season}`;
+    const now = Date.now();
+    const ttlMs = 5 * 60 * 1000;
+
+    if (oddsCache[cacheKey] && (now - oddsCache[cacheKey].timestamp < ttlMs)) {
+        return oddsCache[cacheKey].data;
+    }
+
+    const data = await postHkjcGraphQL(JOCKEY_RANKING_QUERY, { season }, 'rw_GetJockeyRanking');
+    const list = Array.isArray(data?.jockeyStat) ? data.jockeyStat : [];
+    const formatted = list.map(j => ({
+        id: j.id || j.code,
+        code: j.code,
+        name_ch: j.name_ch,
+        name_en: j.name_en,
+        status: j.status,
+        isCurSsn: Boolean(j.isCurSsn),
+        season: j.season || season,
+        tracks: aggregateJockeyByTrack(j.ssnStat)
+    }));
+
+    oddsCache[cacheKey] = { timestamp: now, data: formatted };
+    return formatted;
 }
 
 app.get('/', (c) => {
@@ -774,4 +918,48 @@ app.get('/api/platform-picks', (c) => {
     }
 });
 
+app.get('/api/jockey-stats', async (c) => {
+    const seasonParam = normalizeSeasonParam(c.req.query('season'));
+
+    try {
+        if (seasonParam === 'all') {
+            const [prevSeason, curSeason] = await Promise.all([
+                fetchHkjcJockeySeason('25/26'),
+                fetchHkjcJockeySeason('26/27')
+            ]);
+            return jsonResponse(c, {
+                status: 'success',
+                updatedAt: new Date().toISOString(),
+                seasons: {
+                    '25/26': { label: '上季 (25/26)', jockeys: prevSeason },
+                    '26/27': { label: '今季 (26/27)', jockeys: curSeason }
+                }
+            });
+        }
+
+        const jockeys = await fetchHkjcJockeySeason(seasonParam);
+        const label = seasonParam === '25/26' ? '上季 (25/26)' : '今季 (26/27)';
+
+        return jsonResponse(c, {
+            status: 'success',
+            updatedAt: new Date().toISOString(),
+            season: seasonParam,
+            label,
+            jockeys
+        });
+    } catch (err) {
+        console.warn(`[Jockey-Stats Error (${seasonParam})]: ${err.message}`);
+        return jsonResponse(c, {
+            status: 'error',
+            message: '無法取得馬會騎師統計資料',
+            errorDetails: err.message
+        }, 502);
+    }
+});
+
 export default app;
+```[cite: 9]
+
+### 部署後快速驗證
+* `GET /api/jockey-stats?season=26/27`：檢查回傳 `status: "success"` 及每名騎師嘅 `tracks.all`、`tracks.st_turf`、`tracks.st_awt`、`tracks.hv_turf` 數值。
+* `GET /api/jockey-stats?season=25/26`：檢查上季 `25/26` 數據係咪正常返回。
