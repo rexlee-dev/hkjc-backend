@@ -1,1 +1,93 @@
-{}
+{
+  "updatedAt": "2026-12-23",
+  "title": "平台心水精選",
+  "meetings": {
+    "2026-12-23_HV": {
+      "meetingDate": "2026-12-23",
+      "venue": "HV",
+      "races": {
+        "1": {
+          "rank1": "6",
+          "rank2": "9",
+          "rank3": "12",
+          "rank4": "1",
+          "untrust1": "4",
+          "untrust2": "5",
+          "remark": ""
+        },
+        "2": {
+          "rank1": "7",
+          "rank2": "11",
+          "rank3": "3",
+          "rank4": "9",
+          "untrust1": "2",
+          "untrust2": "4",
+          "remark": ""
+        },
+        "3": {
+          "rank1": "10",
+          "rank2": "12",
+          "rank3": "1",
+          "rank4": "2",
+          "untrust1": "4",
+          "untrust2": "6",
+          "remark": ""
+        },
+        "4": {
+          "rank1": "9",
+          "rank2": "11",
+          "rank3": "1",
+          "rank4": "12",
+          "untrust1": "2",
+          "untrust2": "3",
+          "remark": ""
+        },
+        "5": {
+          "rank1": "6",
+          "rank2": "1",
+          "rank3": "8",
+          "rank4": "9",
+          "untrust1": "4",
+          "untrust2": "7",
+          "remark": ""
+        },
+        "6": {
+          "rank1": "3",
+          "rank2": "2",
+          "rank3": "7",
+          "rank4": "1",
+          "untrust1": "4",
+          "untrust2": "12",
+          "remark": ""
+        },
+        "7": {
+          "rank1": "10",
+          "rank2": "8",
+          "rank3": "7",
+          "rank4": "2",
+          "untrust1": "",
+          "untrust2": "",
+          "remark": ""
+        },
+        "8": {
+          "rank1": "4",
+          "rank2": "2",
+          "rank3": "1",
+          "rank4": "12",
+          "untrust1": "",
+          "untrust2": "",
+          "remark": ""
+        },
+        "9": {
+          "rank1": "5",
+          "rank2": "12",
+          "rank3": "2",
+          "rank4": "1",
+          "untrust1": "8",
+          "untrust2": "10",
+          "remark": "另列11號為不信任候選；格式只提供兩個不信任欄位。"
+        }
+      }
+    }
+  }
+}
